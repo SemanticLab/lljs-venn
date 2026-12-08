@@ -34,6 +34,7 @@ jobs:
             --exclude '.github' \
             --exclude '_site' \
             --exclude '.gitignore' \
+            --exclude 'scripts' \
             --exclude 'README.md' \
             --exclude 'LICENSE'
           touch _site/.nojekyll

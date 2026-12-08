@@ -34,6 +34,13 @@ header a,
   color: var(--muted);
   text-underline-offset: 3px;
 }
+header nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 20px;
+  padding-block: 8px;
+}
 .mast {
   display: flex;
   align-items: center;
@@ -472,4 +479,38 @@ a:focus-visible {
     color: var(--ink);
     font: inherit;
   }
+}
+
+/* Which sources count: all, the oral histories, or the newspapers. */
+.sources {
+  display: inline-flex;
+  margin-top: 14px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--sheet);
+}
+.sources button {
+  border: 0;
+  border-right: 1px solid var(--rule);
+  background: none;
+  padding: 7px 14px;
+  font-size: 0.89rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.sources button:last-child {
+  border-right: 0;
+}
+.sources button:hover {
+  background: #eff1e8;
+}
+.sources button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--sheet);
+}
+.venue-group li a.timeline {
+  margin-left: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
 }

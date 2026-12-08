@@ -1,8 +1,7 @@
 "use strict";
 const { groups, venues, people, regions } = collection;
 const members = (mask) => groups.filter((g, i) => mask & (1 << i));
-const exactCounts = Array(32).fill(0);
-people.forEach((p) => exactCounts[p.mask]++);
+let exactCounts = Array(32).fill(0);
 const letters = "ABCDE";
 const code = (mask) =>
   members(mask)
@@ -16,11 +15,42 @@ const fold = (name) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[’']/g, "");
-const sorted = [...people].sort(
-  (a, b) =>
-    members(b.mask).length - members(a.mask).length ||
-    a.name.localeCompare(b.name)
-);
+const timelineUrl = (id) => "https://semlab.io/lljs-shrines/#" + id;
+let sorted = [];
+// A link between a person and a shrine comes from the oral histories or, when the person's record
+// lists the shrine under "press", from the newspapers alone. The source switch decides which links
+// count; everything shown (who is listed, which communities they join, the numbers in the diagram)
+// follows from that.
+function applySource() {
+  exactCounts = Array(32).fill(0);
+  for (const p of people) {
+    const fromPress = new Set(p.press || []);
+    p.shown = Object.keys(p.sites).filter(
+      (id) =>
+        state.source === "all" ||
+        (state.source === "press") === fromPress.has(id)
+    );
+    p.mask = p.shown.reduce((mask, id) => mask | (1 << venues[id].group), 0);
+    if (p.mask) exactCounts[p.mask]++;
+  }
+  sorted = people
+    .filter((p) => p.mask)
+    .sort(
+      (a, b) =>
+        members(b.mask).length - members(a.mask).length ||
+        a.name.localeCompare(b.name)
+    );
+  $("totals").textContent =
+    plural(sorted.length, "person", "people") +
+    " · " +
+    plural(Object.keys(venues).length, "shrine");
+  [...$("sources").children].forEach((button) =>
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.source === state.source)
+    )
+  );
+}
 const $ = (id) => document.getElementById(id);
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -46,7 +76,7 @@ function badge(g) {
   node.style.setProperty("--badge", g.color);
   return node;
 }
-const state = { region: 0, group: 0, query: "", person: null };
+const state = { region: 0, group: 0, query: "", person: null, source: "all" };
 function reset() {
   Object.assign(state, { region: 0, group: 0, query: "", person: null });
   $("search").value = "";
@@ -62,6 +92,9 @@ function choose(key, value, scroll = true) {
 const paths = new Map();
 const labels = new Map();
 function buildDiagram() {
+  $("venn").replaceChildren();
+  $("key").replaceChildren();
+  $("region-select").length = 1;
   const layer = svg("g", { "aria-hidden": "true" });
   for (let m = 1; m < 32; m++) {
     const region = regions[m],
@@ -186,7 +219,10 @@ function summary(p) {
   return (
     plural(members(p.mask).length, "community", "communities") +
     " · " +
-    plural(Object.keys(p.sites).length, "shrine")
+    plural(p.shown.length, "shrine") +
+    (state.source === "all" && p.press?.length === Object.keys(p.sites).length
+      ? " · newspapers"
+      : "")
   );
 }
 function personDetail(p) {
@@ -216,13 +252,23 @@ function personDetail(p) {
       h = el("h4"),
       list = el("ul");
     h.append(badge(g), document.createTextNode(g.name));
-    const ids = Object.keys(p.sites)
+    const ids = p.shown
       .filter((id) => venues[id].group === g.id - 1)
       .sort((a, b) => venues[a].name.localeCompare(venues[b].name));
     for (const id of ids) {
       const li = el("li");
-      li.append(link(venues[id].name, itemUrl(id)));
-      if (p.sites[id]) li.append(el("span", "meta", p.sites[id]));
+      li.append(
+        link(venues[id].name, itemUrl(id)),
+        link("timeline", timelineUrl(id), "timeline")
+      );
+      if (p.sites[id])
+        li.append(
+          el(
+            "span",
+            "meta",
+            p.sites[id] + (p.press?.includes(id) ? " · newspapers" : "")
+          )
+        );
       list.append(li);
     }
     section.append(h, list);
@@ -290,11 +336,17 @@ $("clear").onclick = () => {
   render();
   $("search").focus();
 };
-$("totals").textContent =
-  plural(people.length, "person", "people") +
-  " · " +
-  plural(Object.keys(venues).length, "shrine");
 $("region-select").onchange = (event) =>
   choose("region", Number(event.target.value));
+$("sources").onclick = (event) => {
+  const source = event.target.closest("[data-source]")?.dataset.source;
+  if (!source || source === state.source) return;
+  reset();
+  state.source = source;
+  applySource();
+  buildDiagram();
+  render();
+};
+applySource();
 buildDiagram();
 render();
